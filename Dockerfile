@@ -1,6 +1,7 @@
 FROM ubuntu:24.04
 
 ARG CODEX_NPM_PKG=@openai/codex
+ARG CLAUDE_NPM_PKG=@anthropic-ai/claude-code
 ARG TARGETARCH=amd64
 
 ARG GHIDRA_VERSION=12.1.3
@@ -63,7 +64,8 @@ RUN apt-get update \
 	python3-pip \
 	python3-venv \
 	tesseract-ocr \
-	tesseract-ocr-fin
+	tesseract-ocr-fin \
+    golang
 
 ENV PIP_BREAK_SYSTEM_PACKAGES=1
 
@@ -147,6 +149,10 @@ RUN set -eux; \
 
 RUN dpkg --add-architecture i386 && apt-get update && apt-get install -y --no-install-recommends wine32:i386 && rm -rf /var/lib/apt/lists/*
 RUN npm install -g "$CODEX_NPM_PKG"
+RUN npm install -g "$CLAUDE_NPM_PKG"
+
+# The root filesystem is read-only, so the self-updater could never succeed.
+ENV DISABLE_AUTOUPDATER=1
 
 ENV HOME=/home/ubuntu
 WORKDIR /work

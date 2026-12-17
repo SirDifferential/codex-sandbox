@@ -1,4 +1,4 @@
-* This Codex CLI instance runs inside a Docker container with extensive restrictions. The file system is read-only except for a single directory /work. Internet access is fully available.
+* This Codex CLI or Claude Code instance runs inside a Docker container with extensive restrictions. The file system is read-only except for a single directory /work. Internet access is fully available.
 * LAN access is blocked
 
 # Installed software
@@ -51,6 +51,7 @@ Do not download new software without permission. Instead, use the software alrea
 * Vim: `vim` for terminal editing.
 * tmux: `tmux` for persistent terminal sessions.
 * Codex CLI: `codex`, installed globally through npm.
+* Claude Code CLI: `claude`, installed globally through npm.
 
 ## Networking, signatures, and downloads
 

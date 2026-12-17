@@ -11,6 +11,12 @@ KEY=`cat ~/.codex-key`
 HOST_WORKDIR="$1"
 shift
 
+# Optional: only passed into the container if ~/.claude-key exists.
+CLAUDE_ARGS=()
+if [[ -r ~/.claude-key ]]; then
+  CLAUDE_ARGS=(--env "ANTHROPIC_API_KEY=$(cat ~/.claude-key)")
+fi
+
 if [[ ! -d "${HOST_WORKDIR}" ]]; then
   echo "error: host workdir does not exist: ${HOST_WORKDIR}" >&2
   exit 1
@@ -30,6 +36,8 @@ docker run --rm -it \
   --security-opt no-new-privileges \
   --env HOME=/work \
   --env CODEX_HOME=/work/.codex \
+  --env CLAUDE_CONFIG_DIR=/work/.claude \
+  "${CLAUDE_ARGS[@]}" \
   --env OPENAI_API_KEY=$KEY \
   --pids-limit=256 \
   --memory=6g \

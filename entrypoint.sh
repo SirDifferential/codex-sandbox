@@ -13,12 +13,15 @@ if [[ ! -w /work ]]; then
   exit 1
 fi
 
-# Force codex state under /work
+# Force codex and claude state under /work
 export HOME=/work
 export CODEX_HOME=/work/.codex
+export CLAUDE_CONFIG_DIR=/work/.claude
 
-mkdir -p "${CODEX_HOME}"
-cp /home/ubuntu/AGENTS.md $CODEX_HOME/AGENTS.md
+mkdir -p "${CODEX_HOME}" "${CLAUDE_CONFIG_DIR}"
+cp /home/ubuntu/AGENTS.md "${CODEX_HOME}/AGENTS.md"
+# Claude Code reads user-level instructions from CLAUDE.md, not AGENTS.md.
+cp /home/ubuntu/AGENTS.md "${CLAUDE_CONFIG_DIR}/CLAUDE.md"
 if [[ "$#" -eq 0 ]]; then
   # HOME intentionally points at /work, so Bash would otherwise look for its
   # startup files there. Load the image-provided interactive configuration
