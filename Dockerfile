@@ -1,3 +1,17 @@
+# Keep rustup and its writable state in the builder. Ship the actual tools.
+FROM rust:1.85.0-slim-bookworm@sha256:1829c432be4a592f3021501334d3fcca24f238432b13306a4e62669dec538e52 AS rust-tools
+RUN rustup component add rustfmt clippy
+WORKDIR /seed
+COPY rust-seed.toml Cargo.toml
+RUN set -eu; \
+    mkdir src; \
+    echo 'fn main() {}' > src/main.rs; \
+    cargo fetch; \
+    cargo check --offline --locked; \
+    mkdir -p /seed/registry; \
+    cp -R "$CARGO_HOME/registry/index" "$CARGO_HOME/registry/cache" /seed/registry/; \
+    cp -a "$(rustc --print sysroot)" /opt/rust
+
 FROM ubuntu:24.04
 
 ARG CODEX_NPM_PKG=@openai/codex
@@ -178,5 +192,43 @@ ENV WINEPREFIX=/home/ubuntu/.wine32
 ENV WINEARCH=win32
 
 RUN xvfb-run --auto-servernum wineboot --init && xvfb-run --auto-servernum winetricks -q dotnet40
+
+# Append to preserve the expensive Wine and analysis-tool layers on rebuilds.
+USER root
+COPY --from=rust-tools /opt/rust /opt/rust
+COPY --from=rust-tools /seed/registry /opt/cargo-seed/registry
+COPY --from=rust-tools /seed/Cargo.toml /opt/cargo-seed/Cargo.toml
+ENV PATH="/opt/rust/bin:${PATH}" ODF_SCHEMA_DIR=/opt/odf-1.3
+COPY install-publishing-tools.sh /usr/local/libexec/install-publishing-tools.sh
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends \
+    xz-utils pkg-config libssl-dev fontconfig libharfbuzz-bin \
+    libxml2-utils libreoffice-writer-nogui python3-uno qpdf zip \
+  && rm -rf /var/lib/apt/lists/* \
+  && bash /usr/local/libexec/install-publishing-tools.sh
+
+# The build context may have been created under umask 077. Keep the public
+# dependency seed root-owned, readable and traversable by any sandbox UID.
+RUN chmod -R a+rX,go-w /opt/cargo-seed
+
+USER ubuntu
+# Test the relocated Rust binaries and the offline cache as an ordinary user.
+RUN set -eu; \
+    check="$(mktemp -d)"; \
+    cd "$check"; \
+    export CARGO_HOME="$check/cargo"; \
+    mkdir src "$CARGO_HOME"; \
+    cp -R /opt/cargo-seed/registry "$CARGO_HOME/"; \
+    cp /opt/cargo-seed/Cargo.toml .; \
+    echo 'fn main() {}' > src/main.rs; \
+    cargo generate-lockfile --offline; \
+    cargo fmt --all -- --check; \
+    cargo clippy --locked --offline --all-targets -- -D warnings; \
+    cargo test --locked --offline; \
+    cd /work; \
+    rm -rf -- "$check"
+RUN rustc --version && cargo --version && cargo fmt --version && cargo clippy --version \
+  && typst --version && epubcheck --version && libreoffice --version \
+  && xmllint --version && qpdf --version && python3 -c 'import uno'
 
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]

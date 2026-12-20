@@ -14,6 +14,16 @@ Do not download new software without permission. Instead, use the software alrea
 * Node.js 20 and npm (`nodejs`): `node`, `npm`, and `npx`.
 * Python 3 virtual-environment support (`python3-venv`): `python3 -m venv` and venv-local `pip`.
 
+* Rust 1.85.0 for Linux amd64 with Cargo, rustfmt and Clippy. Cargo uses /work/.cargo. A fresh registry is seeded with clap, serde, serde_json and their dependencies. Prefer offline Cargo commands.
+
+## Publishing and document validation
+
+* Typst 0.15.1, EB Garamond variable fonts with OFL license under /usr/local/share/fonts/eb-garamond, Fontconfig and HarfBuzz utilities.
+* EPUBCheck 5.2.1 via epubcheck, using the full distribution with Java 21.
+* LibreOffice Writer headless and python3-uno for disposable document checks. Use an isolated writable user profile under /work or /tmp.
+* xmllint and local ODF 1.3 schemas at $ODF_SCHEMA_DIR/document.rng and $ODF_SCHEMA_DIR/manifest.rng. Validate with --nonet.
+* qpdf, Poppler tools (including pdffonts, pdfimages, pdftoppm) and zip.
+
 ## Decompiling and reverse engineering
 
 * Ghidra 12.1.3: `ghidra` for the GUI and `analyzeHeadless` for headless analysis. Both commands use the image's wrapper, which automatically configures Java 21 and a writable Ghidra home under `/tmp/ghidra-home`. Set `GHIDRA_USER_HOME` to override that directory.
