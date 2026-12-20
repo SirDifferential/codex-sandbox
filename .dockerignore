@@ -1,0 +1,11 @@
+# The sandbox directory can contain session databases and local shell history.
+**
+!Dockerfile
+!entrypoint.sh
+!ghidra-wrapper.sh
+!.bashrc
+!.vimrc
+!.tmux.conf
+!AGENTS.md
+!install-publishing-tools.sh
+!rust-seed.toml

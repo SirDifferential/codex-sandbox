@@ -13,6 +13,14 @@ if [[ ! -w /work ]]; then
   exit 1
 fi
 
+# Cargo needs a writable registry even when using --offline. Leave existing
+# registries and custom Cargo homes alone. Never execute build scripts here.
+export CARGO_HOME="${CARGO_HOME:-/work/.cargo}"
+if [[ "$CARGO_HOME" == /work/.cargo && ! -e "$CARGO_HOME/registry" && ! -L "$CARGO_HOME/registry" ]]; then
+  mkdir -p "$CARGO_HOME"
+  cp -R /opt/cargo-seed/registry "$CARGO_HOME/"
+fi
+
 # Force codex and claude state under /work
 export HOME=/work
 export CODEX_HOME=/work/.codex

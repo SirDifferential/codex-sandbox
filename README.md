@@ -64,3 +64,30 @@ You may have to point Codex to read AGENTS.md in case the file is not read autom
 - All Linux capabilities dropped and no-new-privileges enforced.
 - LAN access blocked for Docker bridge networks using nftables; public internet remains open.
 - The container runs as user `ubuntu`, with `HOME`, `CODEX_HOME` and `CLAUDE_CONFIG_DIR` forced under `/work` by the entrypoint.
+
+## Rust and publishing tools
+
+Run `bash build.sh` from this checkout, or pass its absolute path to Bash. The script uses the directory containing the script as the build context. Keep the companion files including .dockerignore together. The build downloads toolchains and release archives. A rebuild requires public internet access.
+
+The Rust builder provides rustc 1.85.0, Cargo, rustfmt and Clippy. It fetches dependencies listed in rust-seed.toml without access to the project. During the image build, an unprivileged user checks the relocated binaries and cache with a tiny offline crate. The entrypoint seeds /work/.cargo/registry only when absent. Existing registries are left alone. If a custom Cargo home is needed, copy /opt/cargo-seed/registry into a fresh writable directory and set CARGO_HOME to that directory.
+
+For a new project with the cached dependencies use `cargo generate-lockfile --offline` once. Keep the resulting project lockfile. Then run
+
+```bash
+cargo fmt --all -- --check
+cargo clippy --locked --offline --all-targets -- -D warnings
+cargo test --locked --offline
+```
+
+The cache is a bootstrap aid. Refresh rust-seed.toml and rebuild if new dependencies are needed. It does not replace a project lockfile.
+
+The image also installs checksum-verified Typst 0.15.1, EB Garamond, EPUBCheck 5.2.1 and ODF 1.3 schemas. Ubuntu supplies headless Writer, UNO, xmllint, qpdf, HarfBuzz and Poppler. Record actual package versions before testing artifacts. Use a separate profile for each Writer smoke test, for example
+
+```bash
+profile=$(mktemp -d)
+libreoffice "-env:UserInstallation=file://$profile" --headless --version
+epubcheck --version
+typst --version
+pdfinfo -v
+xmllint --nonet --noout "$ODF_SCHEMA_DIR/document.rng" "$ODF_SCHEMA_DIR/manifest.rng"
+```
