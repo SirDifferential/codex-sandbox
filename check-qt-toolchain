@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# Build in the current directory because the runtime mounts /tmp noexec.
+set -euo pipefail
+work=$(mktemp -d "$PWD/.qt-check.XXXXXXXX")
+trap 'rm -rf -- "$work"' EXIT
+export QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-offscreen}"
+cmake --version
+ninja --version
+qmake6 -query QT_VERSION
+pkg-config --modversion Qt6Widgets Qt6Test
+weston --version
+cat > "$work/CMakeLists.txt" <<'CMAKE'
+cmake_minimum_required(VERSION 3.22)
+project(SandboxQtCheck LANGUAGES CXX)
+set(CMAKE_AUTOMOC ON)
+find_package(Qt6 REQUIRED COMPONENTS Widgets Test Svg)
+find_package(tomlplusplus CONFIG REQUIRED)
+enable_testing()
+add_executable(qt-check check.cpp)
+target_compile_features(qt-check PRIVATE cxx_std_20)
+target_link_libraries(qt-check PRIVATE Qt6::Widgets Qt6::Test Qt6::Svg tomlplusplus::tomlplusplus)
+add_test(NAME qt-check COMMAND qt-check)
+set_tests_properties(qt-check PROPERTIES TIMEOUT 20)
+CMAKE
+cat > "$work/check.cpp" <<'CPP'
+#include <QApplication>
+#include <QImageReader>
+#include <QPlainTextEdit>
+#include <QSvgRenderer>
+#include <QtTest/QTest>
+#if __has_include(<toml++/toml.hpp>)
+#include <toml++/toml.hpp>
+#else
+#include <toml++/toml.h>
+#endif
+
+class QtCheck : public QObject {
+    Q_OBJECT
+private slots:
+    void dependencies() {
+        QCOMPARE(QGuiApplication::platformName(), qEnvironmentVariable("QT_QPA_PLATFORM"));
+        QPlainTextEdit editor;
+        editor.show();
+        QTest::keyClicks(&editor, "test");
+        QCOMPARE(editor.toPlainText(), QStringLiteral("test"));
+        const auto formats = QImageReader::supportedImageFormats();
+        QVERIFY(formats.contains("png"));
+        QVERIFY(formats.contains("jpeg"));
+        QSvgRenderer svg(QByteArrayLiteral("<svg xmlns='http://www.w3.org/2000/svg' width='8' height='8'><rect width='8' height='8'/></svg>"));
+        QVERIFY(svg.isValid());
+        const auto config = toml::parse("enabled = true");
+        QVERIFY(config["enabled"].value_or(false));
+    }
+};
+QTEST_MAIN(QtCheck)
+#include "check.moc"
+CPP
+cmake -S "$work" -B "$work/build" -G Ninja
+cmake --build "$work/build" --parallel 2
+ctest --test-dir "$work/build" --output-on-failure

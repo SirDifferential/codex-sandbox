@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Run a single command on a private software-rendered Wayland display.
+set -euo pipefail
+if (( $# == 0 )); then
+  echo 'usage: with-headless-wayland COMMAND [ARG ...]' >&2
+  exit 2
+fi
+runtime=$(mktemp -d /tmp/sandbox-wayland.XXXXXXXX)
+compositor=
+cleanup() {
+  if [[ -n "$compositor" ]]; then
+    kill "$compositor" 2>/dev/null || true
+    wait "$compositor" 2>/dev/null || true
+  fi
+  rm -rf -- "$runtime"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+unset DISPLAY WAYLAND_SOCKET WAYLAND_DISPLAY
+export XDG_RUNTIME_DIR="$runtime"
+export XDG_SESSION_TYPE=wayland QT_QPA_PLATFORM=wayland
+export LIBGL_ALWAYS_SOFTWARE=1
+weston --no-config --backend=headless-backend.so --renderer=pixman \
+  --shell=kiosk-shell.so --idle-time=0 --socket=wayland-0 \
+  >"$runtime/weston.log" 2>&1 &
+compositor=$!
+export WAYLAND_DISPLAY=wayland-0
+for ((i = 0; i < 100; ++i)); do
+  kill -0 "$compositor" 2>/dev/null || break
+  if [[ -S "$runtime/$WAYLAND_DISPLAY" ]] && wayland-info >/dev/null 2>&1; then
+    "$@"
+    exit 0
+  fi
+  sleep 0.05
+done
+cat "$runtime/weston.log" >&2
+echo 'Headless Weston did not become ready.' >&2
+exit 1

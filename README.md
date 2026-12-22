@@ -91,3 +91,17 @@ typst --version
 pdfinfo -v
 xmllint --nonet --noout "$ODF_SCHEMA_DIR/document.rng" "$ODF_SCHEMA_DIR/manifest.rng"
 ```
+
+## Qt desktop development
+
+Rebuild with `bash build.sh`. Keep `gui-tools.md`, `check-qt-toolchain` and `with-headless-wayland` beside the Dockerfile. Ubuntu 24.04 provides Qt 6 Widgets, Test, SVG and image plugins, Qt tools, CMake, CTest, Ninja, clang-format, toml++ and GNU libunistring headers. The final unprivileged build step compiles a temporary C++20 program and runs it offscreen. It checks moc, Qt Test keyboard input, PNG and JPEG support, SVG rendering support and TOML parsing.
+
+Run these commands from a writable directory on the work mount after starting the new container. The runtime mounts /tmp with execution disabled.
+
+```bash
+check-qt-toolchain
+with-headless-wayland check-qt-toolchain
+QT_QPA_PLATFORM=xcb xvfb-run -a check-qt-toolchain
+```
+
+For native Wayland tests, prefix your command with `with-headless-wayland`. It starts Weston with a software renderer and a private socket, waits for a successful Wayland connection, runs the command and stops Weston. It needs no host display socket or additional container privileges. This tests the Wayland client backend. Verify real keyboard layouts, IME, accessibility, window management and mixed monitor scaling separately on a desktop.

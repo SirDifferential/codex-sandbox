@@ -231,4 +231,25 @@ RUN rustc --version && cargo --version && cargo fmt --version && cargo clippy --
   && typst --version && epubcheck --version && libreoffice --version \
   && xmllint --version && qpdf --version && python3 -c 'import uno'
 
+# GUI toolchain. Keep this after Wine, Rust and the publishing tools.
+USER root
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends \
+    cmake ninja-build clang-format pkg-config \
+    qt6-base-dev qt6-base-dev-tools qt6-tools-dev-tools qmake6 \
+    qt6-svg-dev qt6-image-formats-plugins qt6-qpa-plugins qt6-wayland \
+    libgl1-mesa-dev libxkbcommon-dev libtomlplusplus-dev libunistring-dev \
+    weston wayland-utils xauth dbus-daemon fonts-dejavu-core \
+  && rm -rf /var/lib/apt/lists/*
+
+COPY with-headless-wayland check-qt-toolchain /usr/local/bin/
+COPY gui-tools.md /usr/local/share/codex-sandbox/gui-tools.md
+RUN chmod 0755 /usr/local/bin/with-headless-wayland /usr/local/bin/check-qt-toolchain \
+  && cat /usr/local/share/codex-sandbox/gui-tools.md >> /home/ubuntu/AGENTS.md \
+  && chmod 0644 /home/ubuntu/AGENTS.md
+
+USER ubuntu
+# /tmp is executable during docker build. At runtime use the writable work mount.
+RUN cd /tmp && QT_QPA_PLATFORM=offscreen check-qt-toolchain
+
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]

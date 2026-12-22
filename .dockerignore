@@ -9,3 +9,6 @@
 !AGENTS.md
 !install-publishing-tools.sh
 !rust-seed.toml
+!with-headless-wayland
+!check-qt-toolchain
+!gui-tools.md
