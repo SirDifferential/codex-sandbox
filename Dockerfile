@@ -269,13 +269,21 @@ USER ubuntu
 RUN cd /tmp && QT_QPA_PLATFORM=offscreen check-qt-toolchain
 
 COPY --from=rustaaja-build --chmod=0755 /src/target/release/rustaaja-cli /usr/local/bin/rustaaja-cli
-COPY --from=rustaaja-build --chmod=0644 /src/docs/project-AGENTS.md /etc/codex/skills/rustaaja/references/project.md
-COPY --chmod=0644 skills/scrivener-to-rustaaja/SKILL.md /etc/codex/skills/scrivener-to-rustaaja/SKILL.md
-COPY --chmod=0644 skills/rustaaja/SKILL.md /etc/codex/skills/rustaaja/SKILL.md
+USER root
+COPY --from=rustaaja-build /src/docs/project-AGENTS.md /etc/codex/skills/rustaaja/references/project.md
+COPY skills/scrivener-to-rustaaja/SKILL.md /etc/codex/skills/scrivener-to-rustaaja/SKILL.md
+COPY skills/rustaaja/SKILL.md /etc/codex/skills/rustaaja/SKILL.md
+# Codex must be able to enumerate and traverse the directories under any runtime UID.
+RUN chmod 0755 /etc/codex /etc/codex/skills /etc/codex/skills/scrivener-to-rustaaja \
+      /etc/codex/skills/rustaaja /etc/codex/skills/rustaaja/references \
+  && chmod 0644 /etc/codex/skills/scrivener-to-rustaaja/SKILL.md \
+      /etc/codex/skills/rustaaja/SKILL.md /etc/codex/skills/rustaaja/references/project.md
+
+USER ubuntu
 RUN set -eu; \
-    test -r /etc/codex/skills/scrivener-to-rustaaja/SKILL.md; \
-    test -r /etc/codex/skills/rustaaja/SKILL.md; \
-    test -r /etc/codex/skills/rustaaja/references/project.md; \
+    cat /etc/codex/skills/scrivener-to-rustaaja/SKILL.md \
+        /etc/codex/skills/rustaaja/SKILL.md \
+        /etc/codex/skills/rustaaja/references/project.md >/dev/null; \
     rustaaja-cli --version; \
     check="$(mktemp -d)"; \
     rustaaja-cli init "$check/book"; \
