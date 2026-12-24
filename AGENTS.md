@@ -16,6 +16,13 @@ Do not download new software without permission. Instead, use the software alrea
 
 * Rust 1.85.0 for Linux amd64 with Cargo, rustfmt and Clippy. Cargo uses /work/.cargo. A fresh registry is seeded with clap, serde, serde_json and their dependencies. Prefer offline Cargo commands.
 
+## Rustaaja book projects
+
+* Use the installed `rustaaja-cli` and the `rustaaja` skill for book operations. The project guide is at `/etc/codex/skills/rustaaja/references/project.md`.
+* For an authorized Scrivener import, use the `scrivener-to-rustaaja` skill. Transfer existing author content and binder labels into new files. Keep the source and export settings unchanged.
+* Only the author writes creative content. Keep manuscript text unchanged during operations. Never generate or rewrite prose, dialogue or other creative material.
+* Proofreading requires explicit permission. Applying corrections and fixing validation findings each require explicit authorization. Limit authorized changes to mechanical fixes and leave ambiguous cases to the author.
+
 ## Publishing and document validation
 
 * Typst 0.15.1, EB Garamond variable fonts with OFL license under /usr/local/share/fonts/eb-garamond, Fontconfig and HarfBuzz utilities.

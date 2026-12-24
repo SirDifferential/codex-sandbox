@@ -12,6 +12,22 @@ RUN set -eu; \
     cp -R "$CARGO_HOME/registry/index" "$CARGO_HOME/registry/cache" /seed/registry/; \
     cp -a "$(rustc --print sysroot)" /opt/rust
 
+# Build against the runtime's libunistring.so.5. Keep Cargo downloads and
+# the checkout out of the final image. The guide comes from the same commit.
+FROM ubuntu:24.04 AS rustaaja-build
+COPY --from=rust-tools /opt/rust /opt/rust
+ENV PATH="/opt/rust/bin:${PATH}"
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential ca-certificates git libunistring5 \
+  && rm -rf /var/lib/apt/lists/*
+WORKDIR /src
+ARG RUSTAAJA_REV=0e0d47500354bf08b6b5fb8812fa1c859e06f75a
+RUN git init -q \
+  && git fetch --depth=1 https://github.com/SirDifferential/rustaaja.git "$RUSTAAJA_REV" \
+  && git checkout --detach FETCH_HEAD \
+  && test "$(git rev-parse HEAD)" = "$RUSTAAJA_REV" \
+  && cargo build --locked --release --bin rustaaja-cli
+
 FROM ubuntu:24.04
 
 ARG CODEX_NPM_PKG=@openai/codex
@@ -251,5 +267,20 @@ RUN chmod 0755 /usr/local/bin/with-headless-wayland /usr/local/bin/check-qt-tool
 USER ubuntu
 # /tmp is executable during docker build. At runtime use the writable work mount.
 RUN cd /tmp && QT_QPA_PLATFORM=offscreen check-qt-toolchain
+
+COPY --from=rustaaja-build --chmod=0755 /src/target/release/rustaaja-cli /usr/local/bin/rustaaja-cli
+COPY --from=rustaaja-build --chmod=0644 /src/docs/project-AGENTS.md /etc/codex/skills/rustaaja/references/project.md
+COPY --chmod=0644 skills/scrivener-to-rustaaja/SKILL.md /etc/codex/skills/scrivener-to-rustaaja/SKILL.md
+COPY --chmod=0644 skills/rustaaja/SKILL.md /etc/codex/skills/rustaaja/SKILL.md
+RUN set -eu; \
+    test -r /etc/codex/skills/scrivener-to-rustaaja/SKILL.md; \
+    test -r /etc/codex/skills/rustaaja/SKILL.md; \
+    test -r /etc/codex/skills/rustaaja/references/project.md; \
+    rustaaja-cli --version; \
+    check="$(mktemp -d)"; \
+    rustaaja-cli init "$check/book"; \
+    rustaaja-cli --project "$check/book" validate; \
+    rustaaja-cli --project "$check/book" stats --by-scene; \
+    rm -rf -- "$check"
 
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]

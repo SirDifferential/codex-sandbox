@@ -10,6 +10,16 @@ The container has the necessary tools for basic C and C++ coding, as well as 32-
 docker build -t codex-sandbox:latest ~/codex-sandbox
 ```
 
+## Rustaaja
+
+The image builds `rustaaja-cli` from the pinned `RUSTAAJA_REV` in the Dockerfile and installs the matching project guide alongside the [Rustaaja skill](skills/rustaaja/SKILL.md). To update, set the pin to a full commit ID containing `docs/project-AGENTS.md` and rebuild. The sandbox builds independently of any local Rustaaja checkout.
+
+Start a fresh container with a book mounted at `/work`. Run `rustaaja-cli --version` and `rustaaja-cli validate` in the shell, or invoke the skill in Codex with `$rustaaja validate this book and report warnings`. Codex discovers the skill under `/etc/codex/skills/rustaaja/` across workspaces. No per-book copy is required.
+
+For a one-time transfer, mount a workspace containing the source and destination and ask Codex to `$scrivener-to-rustaaja import Draft.scriv into my-book`. The [import skill](skills/scrivener-to-rustaaja/SKILL.md) preserves binder order and visual names, reuses existing markup and leaves export profiles unchanged. Specify “compiled selection only” to limit the transfer to that selection.
+
+The sandbox instructions reserve creative writing for the author. Proofreading and fixes require explicit permission. These are agent instructions. The project mount remains writable.
+
 ## Apply LAN Guard (nftables)
 
 The guard installs drop rules into Docker's `DOCKER-USER` chain for both `ip` and `ip6`, and uses a dedicated `codex_sandbox` table to store the discovered Docker bridge interface set.
