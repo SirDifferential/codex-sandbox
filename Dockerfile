@@ -49,11 +49,13 @@ ARG LLAMA_BACKEND
 ARG LLAMA_CUDA_ARCH=86
 # Without VMM the binaries load without libcuda.so.1 at image build time.
 # Docker supplies the actual NVIDIA driver when launched with --gpus.
+# The launcher exposes one GPU. Avoid linking the builder's multi-GPU NCCL library.
 RUN set -eu; \
     mkdir -p /out/lib; \
     set -- -DGGML_CUDA=OFF; \
     if [ "$LLAMA_BACKEND" = cuda ]; then \
-        set -- -DGGML_CUDA=ON -DGGML_CUDA_NO_VMM=ON "-DCMAKE_CUDA_ARCHITECTURES=$LLAMA_CUDA_ARCH"; \
+        set -- -DGGML_CUDA=ON -DGGML_CUDA_NO_VMM=ON -DGGML_CUDA_NCCL=OFF \
+            "-DCMAKE_CUDA_ARCHITECTURES=$LLAMA_CUDA_ARCH"; \
         for lib in libcudart.so.12 libcublas.so.12 libcublasLt.so.12; do \
             install -m 0644 "/usr/local/cuda/lib64/$lib" "/out/lib/$lib"; \
         done; \
@@ -339,10 +341,13 @@ ARG LLAMA_BACKEND
 LABEL codex-sandbox.llama-backend="${LLAMA_BACKEND}"
 RUN set -eu; \
     for tool in llama-server llama-cli; do \
-        "$tool" --version; \
         if [ "$LLAMA_BACKEND" = cuda ]; then \
-            ldd "$(command -v "$tool")" | grep -F 'libcublas.so.12 => /usr/local/lib/'; \
+            libs="$(ldd "$(command -v "$tool")")"; \
+            printf '%s\n' "$libs"; \
+            case "$libs" in *'not found'*|*libnccl.so*) exit 1 ;; esac; \
+            printf '%s\n' "$libs" | grep -F 'libcublas.so.12 => /usr/local/lib/'; \
         fi; \
+        "$tool" --version; \
     done
 
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
