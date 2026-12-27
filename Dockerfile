@@ -28,6 +28,25 @@ RUN git init -q \
   && test "$(git rev-parse HEAD)" = "$RUSTAAJA_REV" \
   && cargo build --locked --release --bin rustaaja-cli
 
+# llama.cpp v1.2.0 for local CPU trials. Keep the checkout and build tree out
+# of the sandbox. Link the llama.cpp libraries into the two executables.
+FROM ubuntu:24.04 AS llama-build
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential ca-certificates cmake git ninja-build \
+  && rm -rf /var/lib/apt/lists/*
+WORKDIR /src
+ARG LLAMA_REV=7b923e60af99239b876f33c192b736623ab573cf
+RUN git init -q \
+  && git fetch --depth=1 https://github.com/ggml-org/llama.cpp.git "$LLAMA_REV" \
+  && git checkout --detach FETCH_HEAD \
+  && test "$(git rev-parse HEAD)" = "$LLAMA_REV"
+RUN cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+    -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF -DGGML_OPENMP=ON \
+    -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_APP=OFF \
+    -DLLAMA_BUILD_UI=OFF -DLLAMA_USE_PREBUILT_UI=OFF -DLLAMA_OPENSSL=OFF \
+  && cmake --build build --parallel 2 --target llama-server llama-cli \
+  && strip build/bin/llama-server build/bin/llama-cli
+
 FROM ubuntu:24.04
 
 ARG CODEX_NPM_PKG=@openai/codex
@@ -251,10 +270,10 @@ RUN rustc --version && cargo --version && cargo fmt --version && cargo clippy --
 USER root
 RUN apt-get update \
   && apt-get install -y --no-install-recommends \
-    cmake ninja-build clang-format pkg-config \
+    cmake ninja-build clang-format pkg-config libgomp1 \
     qt6-base-dev qt6-base-dev-tools qt6-tools-dev-tools qmake6 \
     qt6-svg-dev qt6-image-formats-plugins qt6-qpa-plugins qt6-wayland \
-    libgl1-mesa-dev libxkbcommon-dev libtomlplusplus-dev libunistring-dev \
+    libgl1-mesa-dev libxkbcommon-dev libtomlplusplus-dev libunistring-dev libhunspell-dev hunspell-en-us \
     weston wayland-utils xauth dbus-daemon fonts-dejavu-core \
   && rm -rf /var/lib/apt/lists/*
 
@@ -290,5 +309,9 @@ RUN set -eu; \
     rustaaja-cli --project "$check/book" validate; \
     rustaaja-cli --project "$check/book" stats --by-scene; \
     rm -rf -- "$check"
+
+COPY --from=llama-build --chmod=0755 /src/build/bin/llama-server /src/build/bin/llama-cli /usr/local/bin/
+COPY --from=llama-build --chmod=0644 /src/LICENSE /usr/local/share/doc/llama.cpp/LICENSE
+RUN llama-server --version && llama-cli --version
 
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]

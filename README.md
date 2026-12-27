@@ -104,7 +104,7 @@ xmllint --nonet --noout "$ODF_SCHEMA_DIR/document.rng" "$ODF_SCHEMA_DIR/manifest
 
 ## Qt desktop development
 
-Rebuild with `bash build.sh`. Keep `gui-tools.md`, `check-qt-toolchain` and `with-headless-wayland` beside the Dockerfile. Ubuntu 24.04 provides Qt 6 Widgets, Test, SVG and image plugins, Qt tools, CMake, CTest, Ninja, clang-format, toml++ and GNU libunistring headers. The final unprivileged build step compiles a temporary C++20 program and runs it offscreen. It checks moc, Qt Test keyboard input, PNG and JPEG support, SVG rendering support and TOML parsing.
+Rebuild with `bash build.sh`. Keep `gui-tools.md`, `check-qt-toolchain` and `with-headless-wayland` beside the Dockerfile. Ubuntu 24.04 provides Qt 6 Widgets, Test, SVG and image plugins, Qt tools, CMake, CTest, Ninja, clang-format, toml++, GNU libunistring and Hunspell headers, and the US English Hunspell dictionary. The final unprivileged build step compiles a temporary C++20 program and runs it offscreen. It checks moc, Qt Test keyboard input, PNG and JPEG support, SVG rendering support, TOML parsing and English spelling lookup.
 
 Run these commands from a writable directory on the work mount after starting the new container. The runtime mounts /tmp with execution disabled.
 
@@ -115,3 +115,9 @@ QT_QPA_PLATFORM=xcb xvfb-run -a check-qt-toolchain
 ```
 
 For native Wayland tests, prefix your command with `with-headless-wayland`. It starts Weston with a software renderer and a private socket, waits for a successful Wayland connection, runs the command and stops Weston. It needs no host display socket or additional container privileges. This tests the Wayland client backend. Verify real keyboard layouts, IME, accessibility, window management and mixed monitor scaling separately on a desktop.
+
+## Local llama.cpp tools
+
+Rebuild with `bash build.sh`. A separate Ubuntu stage builds the CPU versions of `llama-server` and `llama-cli` from [llama.cpp v1.2.0](https://github.com/ggml-org/llama.cpp/releases/tag/v1.2.0). The Dockerfile pins the source commit with `LLAMA_REV` and limits compilation to two jobs. The runtime uses OpenMP. GPU offload, the web UI and HTTPS support are disabled.
+
+The image checks `llama-server --version` and `llama-cli --version` as the sandbox user. It ships no models and starts no inference service. For authorized local trials, supply a GGUF file under the work mount and bind any server to loopback. Keep models out of the repository. Installing these tools leaves Rustaaja’s optional inference feature disabled.

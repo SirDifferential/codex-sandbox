@@ -15,15 +15,19 @@ project(SandboxQtCheck LANGUAGES CXX)
 set(CMAKE_AUTOMOC ON)
 find_package(Qt6 REQUIRED COMPONENTS Widgets Test Svg)
 find_package(tomlplusplus CONFIG REQUIRED)
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(Hunspell REQUIRED IMPORTED_TARGET hunspell>=1.7)
 enable_testing()
 add_executable(qt-check check.cpp)
 target_compile_features(qt-check PRIVATE cxx_std_20)
-target_link_libraries(qt-check PRIVATE Qt6::Widgets Qt6::Test Qt6::Svg tomlplusplus::tomlplusplus)
+target_link_libraries(qt-check PRIVATE Qt6::Widgets Qt6::Test Qt6::Svg tomlplusplus::tomlplusplus PkgConfig::Hunspell)
 add_test(NAME qt-check COMMAND qt-check)
 set_tests_properties(qt-check PROPERTIES TIMEOUT 20)
 CMAKE
 cat > "$work/check.cpp" <<'CPP'
 #include <QApplication>
+#include <hunspell.h>
+#include <memory>
 #include <QImageReader>
 #include <QPlainTextEdit>
 #include <QSvgRenderer>
@@ -48,6 +52,11 @@ private slots:
         QVERIFY(formats.contains("jpeg"));
         QSvgRenderer svg(QByteArrayLiteral("<svg xmlns='http://www.w3.org/2000/svg' width='8' height='8'><rect width='8' height='8'/></svg>"));
         QVERIFY(svg.isValid());
+        std::unique_ptr<Hunhandle, decltype(&Hunspell_destroy)> dictionary(
+            Hunspell_create("/usr/share/hunspell/en_US.aff", "/usr/share/hunspell/en_US.dic"), Hunspell_destroy);
+        QVERIFY(dictionary);
+        QVERIFY(Hunspell_spell(dictionary.get(), "dictionary"));
+        QVERIFY(!Hunspell_spell(dictionary.get(), "dictionnarry"));
         const auto config = toml::parse("enabled = true");
         QVERIFY(config["enabled"].value_or(false));
     }
