@@ -1,3 +1,6 @@
+# Select cpu (default) or cuda with --build-arg LLAMA_BACKEND=cuda.
+ARG LLAMA_BACKEND=cpu
+
 # Keep rustup and its writable state in the builder. Ship the actual tools.
 FROM rust:1.85.0-slim-bookworm@sha256:1829c432be4a592f3021501334d3fcca24f238432b13306a4e62669dec538e52 AS rust-tools
 RUN rustup component add rustfmt clippy
@@ -28,9 +31,11 @@ RUN git init -q \
   && test "$(git rev-parse HEAD)" = "$RUSTAAJA_REV" \
   && cargo build --locked --release --bin rustaaja-cli
 
-# llama.cpp v1.2.0 for local CPU trials. Keep the checkout and build tree out
-# of the sandbox. Link the llama.cpp libraries into the two executables.
-FROM ubuntu:24.04 AS llama-build
+# BuildKit skips the CUDA toolkit entirely for a CPU build. Both stages
+# target the sandbox's Ubuntu 24.04 userspace.
+FROM ubuntu:24.04 AS llama-cpu
+FROM nvidia/cuda:12.8.1-devel-ubuntu24.04@sha256:520292dbb4f755fd360766059e62956e9379485d9e073bbd2f6e3c20c270ed66 AS llama-cuda
+FROM llama-${LLAMA_BACKEND} AS llama-build
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential ca-certificates cmake git ninja-build \
   && rm -rf /var/lib/apt/lists/*
@@ -40,7 +45,20 @@ RUN git init -q \
   && git fetch --depth=1 https://github.com/ggml-org/llama.cpp.git "$LLAMA_REV" \
   && git checkout --detach FETCH_HEAD \
   && test "$(git rev-parse HEAD)" = "$LLAMA_REV"
-RUN cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+ARG LLAMA_BACKEND
+ARG LLAMA_CUDA_ARCH=86
+# Without VMM the binaries load without libcuda.so.1 at image build time.
+# Docker supplies the actual NVIDIA driver when launched with --gpus.
+RUN set -eu; \
+    mkdir -p /out/lib; \
+    set -- -DGGML_CUDA=OFF; \
+    if [ "$LLAMA_BACKEND" = cuda ]; then \
+        set -- -DGGML_CUDA=ON -DGGML_CUDA_NO_VMM=ON "-DCMAKE_CUDA_ARCHITECTURES=$LLAMA_CUDA_ARCH"; \
+        for lib in libcudart.so.12 libcublas.so.12 libcublasLt.so.12; do \
+            install -m 0644 "/usr/local/cuda/lib64/$lib" "/out/lib/$lib"; \
+        done; \
+    fi; \
+    cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release "$@" \
     -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF -DGGML_OPENMP=ON \
     -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_APP=OFF \
     -DLLAMA_BUILD_UI=OFF -DLLAMA_USE_PREBUILT_UI=OFF -DLLAMA_OPENSSL=OFF \
@@ -310,8 +328,21 @@ RUN set -eu; \
     rustaaja-cli --project "$check/book" stats --by-scene; \
     rm -rf -- "$check"
 
+# Keep nvcc, headers and driver stubs out of the sandbox.
+USER root
+COPY --from=llama-build /out/lib/ /usr/local/lib/
+RUN ldconfig
+USER ubuntu
 COPY --from=llama-build --chmod=0755 /src/build/bin/llama-server /src/build/bin/llama-cli /usr/local/bin/
 COPY --from=llama-build --chmod=0644 /src/LICENSE /usr/local/share/doc/llama.cpp/LICENSE
-RUN llama-server --version && llama-cli --version
+ARG LLAMA_BACKEND
+LABEL codex-sandbox.llama-backend="${LLAMA_BACKEND}"
+RUN set -eu; \
+    for tool in llama-server llama-cli; do \
+        "$tool" --version; \
+        if [ "$LLAMA_BACKEND" = cuda ]; then \
+            ldd "$(command -v "$tool")" | grep -F 'libcublas.so.12 => /usr/local/lib/'; \
+        fi; \
+    done
 
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]

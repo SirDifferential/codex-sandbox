@@ -7,4 +7,4 @@
 
 ## Local llama.cpp tools
 
-* CPU-only `llama-server` and `llama-cli` are installed under `/usr/local/bin`. No model or running service is provided. Use a user-supplied local GGUF file for authorized trials and bind servers to loopback only.
+* `llama-server` and `llama-cli` are installed under `/usr/local/bin`. Run `llama-server --list-devices` to check for optional CUDA offload. Use `--gpu-layers 0` for CPU trials. No model or running service is provided. Use a user-supplied local GGUF file for authorized trials and bind servers to loopback only.

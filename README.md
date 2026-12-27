@@ -1,6 +1,6 @@
 # Codex Sandbox (Semi-Airgapped)
 
-This container setup runs Codex CLI (and optionally Claude Code) with a read-only root filesystem and a mandatory writable work directory at `/work`. LAN access is blocked at the host with nftables while public internet remains open. USB access is blocked at the container level by disallowing device passthrough and privileged mode.
+This container setup runs Codex CLI (and optionally Claude Code) with a read-only root filesystem and a mandatory writable work directory at `/work`. LAN access is blocked at the host with nftables while public internet remains open. USB devices are not passed through. The optional CUDA image requests NVIDIA GPU 0.
 
 The container has the necessary tools for basic C and C++ coding, as well as 32-bit wine, winetricks, dotnet40, and reverse engineering tools. 64-bit wine is also available but unconfigured.
 
@@ -70,7 +70,7 @@ You may have to point Codex to read AGENTS.md in case the file is not read autom
 
 - Root filesystem is read-only; only `/work` is writable.
 - `/work` is mounted from the host workdir you pass to `run.sh`.
-- No container device passthrough and no privileged mode.
+- The CUDA launcher requests GPU 0 for compute and monitoring. Neither build uses privileged mode.
 - All Linux capabilities dropped and no-new-privileges enforced.
 - LAN access blocked for Docker bridge networks using nftables; public internet remains open.
 - The container runs as user `ubuntu`, with `HOME`, `CODEX_HOME` and `CLAUDE_CONFIG_DIR` forced under `/work` by the entrypoint.
@@ -118,6 +118,26 @@ For native Wayland tests, prefix your command with `with-headless-wayland`. It s
 
 ## Local llama.cpp tools
 
-Rebuild with `bash build.sh`. A separate Ubuntu stage builds the CPU versions of `llama-server` and `llama-cli` from [llama.cpp v1.2.0](https://github.com/ggml-org/llama.cpp/releases/tag/v1.2.0). The Dockerfile pins the source commit with `LLAMA_REV` and limits compilation to two jobs. The runtime uses OpenMP. GPU offload, the web UI and HTTPS support are disabled.
+Run `bash build.sh` for CPU only, or use the following commands from the sandbox checkout for an RTX 3070 with the NVIDIA Container Toolkit configured on the host.
+
+```bash
+bash build.sh --cuda
+bash run.sh /path/to/workdir
+```
+
+Both builds replace `codex-sandbox:latest`. Recreate the container after switching builds. The launcher checks the local image label and requests GPU 0 with compute and utility access only for CUDA builds. Inside the new sandbox, verify that both commands list the NVIDIA GPU.
+
+```bash
+nvidia-smi -L
+llama-server --list-devices
+```
+
+For a local smoke test with a supplied model, set `GGUF` to its absolute path. Check the startup log for CUDA buffers and a nonzero number of layers offloaded.
+
+```bash
+llama-cli --offline --no-mmproj --model "$GGUF" --gpu-layers 4 --ctx-size 2048 --single-turn -n 8 -p "Return the digit 1."
+```
+
+The Dockerfile pins [llama.cpp v1.2.0](https://github.com/ggml-org/llama.cpp/releases/tag/v1.2.0) and limits compilation to two jobs. Both builds support OpenMP. The CUDA build uses the Ubuntu 24.04 CUDA 12.8.1 development image and targets compute capability 8.6. For another architecture use `docker build --build-arg LLAMA_BACKEND=cuda --build-arg LLAMA_CUDA_ARCH=86 -t codex-sandbox:latest .` with the appropriate architecture number. Only the CUDA runtime and cuBLAS libraries accompany the executables. The NVIDIA driver comes from the host. CUDA virtual memory management is disabled so build checks can run without the host driver. The web UI and HTTPS support remain disabled.
 
 The image checks `llama-server --version` and `llama-cli --version` as the sandbox user. It ships no models and starts no inference service. For authorized local trials, supply a GGUF file under the work mount and bind any server to loopback. Keep models out of the repository. Installing these tools leaves Rustaaja’s optional inference feature disabled.

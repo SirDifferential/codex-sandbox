@@ -22,10 +22,16 @@ if [[ ! -d "${HOST_WORKDIR}" ]]; then
   exit 1
 fi
 
+IMAGE_NAME="${IMAGE_NAME:-codex-sandbox:latest}"
+GPU_ARGS=()
+backend=$(docker image inspect --format '{{ index .Config.Labels "codex-sandbox.llama-backend" }}' "$IMAGE_NAME")
+if [[ "$backend" == cuda ]]; then
+  GPU_ARGS=(--gpus device=0 --env NVIDIA_DRIVER_CAPABILITIES=compute,utility)
+fi
+
 sudo bash host-network-guard.sh apply
 echo "host network guard up"
 
-IMAGE_NAME="${IMAGE_NAME:-codex-sandbox:latest}"
 RUN_UID="${RUN_UID:-$(id -u)}"
 RUN_GID="${RUN_GID:-$(id -g)}"
 docker run --rm -it \
@@ -40,8 +46,9 @@ docker run --rm -it \
   "${CLAUDE_ARGS[@]}" \
   --env OPENAI_API_KEY=$KEY \
   --pids-limit=256 \
-  --memory=24g \
+  --memory=30g \
   --cpus=8 \
+  "${GPU_ARGS[@]}" \
   --user="${RUN_UID}:${RUN_GID}" \
   --mount type=bind,src="${HOST_WORKDIR}",dst=/work,readonly=false \
   "${IMAGE_NAME}" \
