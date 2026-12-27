@@ -40,7 +40,7 @@ docker run --rm -it \
   "${CLAUDE_ARGS[@]}" \
   --env OPENAI_API_KEY=$KEY \
   --pids-limit=256 \
-  --memory=6g \
+  --memory=30g \
   --cpus=8 \
   --user="${RUN_UID}:${RUN_GID}" \
   --mount type=bind,src="${HOST_WORKDIR}",dst=/work,readonly=false \
