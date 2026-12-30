@@ -12,7 +12,7 @@ docker build -t codex-sandbox:latest ~/codex-sandbox
 
 ## Rustaaja
 
-The image builds `rustaaja-cli` from Rustaaja 1.0.0 at the pinned `RUSTAAJA_REV` in the Dockerfile and installs the matching project guide alongside the [Rustaaja skill](skills/rustaaja/SKILL.md). To update, set the pin to a full commit ID containing `docs/project-AGENTS.md`, update the expected CLI version in the Dockerfile smoke test and rebuild. The sandbox builds independently of any local Rustaaja checkout.
+The image builds `rustaaja-cli` from Rustaaja 1.1.0 at the pinned `RUSTAAJA_REV` in the Dockerfile and installs the matching project guide alongside the [Rustaaja skill](skills/rustaaja/SKILL.md). To update, set the pin to a full commit ID containing `docs/project-AGENTS.md`, update the expected CLI version in the Dockerfile smoke test and rebuild. The sandbox builds independently of any local Rustaaja checkout.
 
 Start a fresh container with a book mounted at `/work`. Run `rustaaja-cli --version` and `rustaaja-cli validate` in the shell, or invoke the skill in Codex with `$rustaaja validate this book and report warnings`. Codex discovers the skill under `/etc/codex/skills/rustaaja/` across workspaces. No per-book copy is required.
 

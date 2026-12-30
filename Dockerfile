@@ -24,7 +24,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential ca-certificates git libunistring5 \
   && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
-ARG RUSTAAJA_REV=11fa18006a4cb3f413eba028a31428869b26547e
+ARG RUSTAAJA_REV=4c27e1eed5ad5877c035461135620f88ec949659
 RUN git init -q \
   && git fetch --depth=1 https://github.com/SirDifferential/rustaaja.git "$RUSTAAJA_REV" \
   && git checkout --detach FETCH_HEAD \
@@ -323,7 +323,7 @@ RUN set -eu; \
     cat /etc/codex/skills/scrivener-to-rustaaja/SKILL.md \
         /etc/codex/skills/rustaaja/SKILL.md \
         /etc/codex/skills/rustaaja/references/project.md >/dev/null; \
-    test "$(rustaaja-cli --version)" = "rustaaja-cli 1.0.0"; \
+    test "$(rustaaja-cli --version)" = "rustaaja-cli 1.1.0"; \
     check="$(mktemp -d)"; \
     rustaaja-cli init "$check/book"; \
     rustaaja-cli --project "$check/book" validate; \
